@@ -180,6 +180,9 @@ function deployButtonFailures() {
       "README.md deploy button must use the one-click template_repo flow for render-examples/imessage-codex-agent-render-template",
     ];
   }
+  if (!readme.includes("https://github.com/photon-hq/render-imessage-template")) {
+    return ["README.md must cite photon-hq/render-imessage-template as upstream"];
+  }
   return [];
 }
 

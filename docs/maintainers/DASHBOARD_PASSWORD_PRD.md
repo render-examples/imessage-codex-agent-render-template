@@ -38,7 +38,7 @@ No email address, email delivery service, magic link, SMS OTP, or password value
 
 1. The operator selects **Forgot password?** on the login page.
 2. The link opens the canonical GitHub README section:
-   `https://github.com/tecxbro/iMessage-agent-render#forgot-your-dashboard-password`
+   `https://github.com/photon-hq/render-imessage-template#forgot-your-dashboard-password`
 3. The README directs the operator to the authenticated Render service **Shell** page.
 4. In the private shell, the operator runs:
 

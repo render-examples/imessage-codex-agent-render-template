@@ -14,8 +14,8 @@ Deploy a private iMessage agent on Render. Photon Spectrum carries the messages,
   <a href="https://render.com">
     <img src="https://img.shields.io/badge/Render-Web%20%2B%20Postgres-46e3b7?logo=render&logoColor=white" alt="Render" />
   </a>
-  <a href="https://github.com/tecxbro/iMessage-agent-render">
-    <img src="https://img.shields.io/badge/Upstream-iMessage%20agent-111111?logo=github&logoColor=white" alt="Upstream" />
+  <a href="https://github.com/photon-hq/render-imessage-template">
+    <img src="https://img.shields.io/badge/Upstream-Photon%20iMessage%20template-111111?logo=github&logoColor=white" alt="Upstream" />
   </a>
   <a href="https://photon.codes">
     <img src="https://img.shields.io/badge/Photon-Spectrum-111111" alt="Photon Spectrum" />
@@ -31,11 +31,11 @@ Deploy a private iMessage agent on Render. Photon Spectrum carries the messages,
 
 ## What This Template Shows
 
-This repo is the [tecxbro/iMessage-agent-render](https://github.com/tecxbro/iMessage-agent-render) Node agent, packaged as a one-click Render Blueprint. The public URL is the setup dashboard. You talk to the agent in iMessage, not in the browser.
+This repo packages [photon-hq/render-imessage-template](https://github.com/photon-hq/render-imessage-template) as a one-click Render gallery template. The public URL is the setup dashboard. You talk to the agent in iMessage, not in the browser.
 
 | Piece | Role |
 | --- | --- |
-| **[iMessage Codex Agent](https://github.com/tecxbro/iMessage-agent-render)** | Express runtime: owner dashboard, pg-boss queue, Codex child processes |
+| **[Photon iMessage template](https://github.com/photon-hq/render-imessage-template)** | Express runtime: owner dashboard, pg-boss queue, Codex child processes |
 | **[Photon Spectrum](https://photon.codes)** | Cloud iMessage line and the persistent `app.messages` stream |
 | **[Render Web Service](https://render.com/docs/web-services)** | Native Node 22.12 process, health check `/healthz` |
 | **[Render PostgreSQL](https://render.com/docs/postgresql)** | Operational source of truth and durable queue |
@@ -190,7 +190,7 @@ docs/                       Deployment, config, operations
 - [Blueprints](https://render.com/docs/infrastructure-as-code)
 
 **Upstream:**
-- [tecxbro/iMessage-agent-render](https://github.com/tecxbro/iMessage-agent-render)
+- [photon-hq/render-imessage-template](https://github.com/photon-hq/render-imessage-template)
 - [Deployment guide](./docs/DEPLOYMENT.md)
 - [Architecture](./docs/ARCHITECTURE.md)
 - [Photon Spectrum docs](https://docs.photon.codes)
@@ -198,4 +198,4 @@ docs/                       Deployment, config, operations
 
 ## License
 
-[MIT](LICENSE) for this template and the upstream agent (Copyright (c) 2026 tecxbro).
+[MIT](LICENSE) for this template and the upstream agent (Copyright (c) 2026 Photon AI).

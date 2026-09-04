@@ -2,7 +2,7 @@
 #
 # iMessage Codex Agent on Render: one-click gallery template
 # Template: https://github.com/render-examples/imessage-codex-agent-render-template
-# Upstream: https://github.com/tecxbro/iMessage-agent-render
+# Upstream: https://github.com/photon-hq/render-imessage-template
 #
 # Pattern: native-runtime (Node 22.12 + Express + Drizzle + pg-boss).
 # Multi-resource: web service + managed Postgres + persistent disk.
