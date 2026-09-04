@@ -1,239 +1,201 @@
-# Build Your Own iMessage Codex Agent
+<div align="center">
 
-Deploy a private iMessage agent powered by Photon Spectrum, Codex, PostgreSQL, and optional Supermemory.
+# iMessage Codex Agent on Render
 
-[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/tecxbro/iMessage-agent-render)
+Deploy a private iMessage agent on Render. Photon Spectrum carries the messages, Codex does the work, PostgreSQL keeps the queue, and a persistent disk holds credentials.
 
-> This provisions a paid Render Web Service, a Render PostgreSQL database, and a persistent disk. The deployed web URL opens the setup dashboard. You talk to the agent through iMessage.
+<p>
+  <a href="https://render.com/deploy-template/api/github/start?template_repo=imessage-codex-agent-render-template">
+    <img src="https://render.com/images/deploy-to-render-button.svg" alt="Deploy to Render" />
+  </a>
+</p>
 
-## Before you deploy
+<p>
+  <a href="https://render.com">
+    <img src="https://img.shields.io/badge/Render-Web%20%2B%20Postgres-46e3b7?logo=render&logoColor=white" alt="Render" />
+  </a>
+  <a href="https://github.com/tecxbro/iMessage-agent-render">
+    <img src="https://img.shields.io/badge/Upstream-iMessage%20agent-111111?logo=github&logoColor=white" alt="Upstream" />
+  </a>
+  <a href="https://photon.codes">
+    <img src="https://img.shields.io/badge/Photon-Spectrum-111111" alt="Photon Spectrum" />
+  </a>
+  <a href="https://docs.photon.codes">
+    <img src="https://img.shields.io/badge/Docs-photon.codes-0ea5e9" alt="Photon docs" />
+  </a>
+</p>
 
-You need:
+</div>
 
-- a Photon account for Spectrum Cloud iMessage setup;
-- the owner's personal phone number allowed to message the agent;
-- either a ChatGPT account with Codex device login enabled or an OpenAI API key; and
-- an optional Supermemory API key if you want semantic memory.
+![iMessage Agent setup dashboard](./assets/hero.png)
 
-Review current Render pricing before deploying. The Blueprint creates paid resources and intentionally keeps the Web Service at one instance because its Codex credentials and workspaces live on an attached disk.
+## What This Template Shows
 
-## Deploy in four steps
+This repo is the [tecxbro/iMessage-agent-render](https://github.com/tecxbro/iMessage-agent-render) Node agent, packaged as a one-click Render Blueprint. The public URL is the setup dashboard. You talk to the agent in iMessage, not in the browser.
 
-1. Click **Deploy to Render** above.
-2. Open the deployed agent URL. The Blueprint does not ask for any user-supplied environment value.
-3. In the dashboard, enter your personal phone number, authenticate Photon, then connect ChatGPT. If you choose API-key mode instead, set `CODEX_AUTH_MODE=api_key` and add `OPENAI_API_KEY` as a Render secret.
-4. Confirm `/readyz` returns HTTP 200, then text the Photon-assigned number shown at completion from the configured owner phone.
+| Piece | Role |
+| --- | --- |
+| **[iMessage Codex Agent](https://github.com/tecxbro/iMessage-agent-render)** | Express runtime: owner dashboard, pg-boss queue, Codex child processes |
+| **[Photon Spectrum](https://photon.codes)** | Cloud iMessage line and the persistent `app.messages` stream |
+| **[Render Web Service](https://render.com/docs/web-services)** | Native Node 22.12 process, health check `/healthz` |
+| **[Render PostgreSQL](https://render.com/docs/postgresql)** | Operational source of truth and durable queue |
+| **[Render Disk](https://render.com/docs/disks)** | Codex credentials at `/var/data/codex`, workspaces at `/var/data/workspaces` |
 
-Render keeps auto-deploys off for template-created services. Deploy reviewed updates manually so a push to the original template cannot redeploy every user's copy.
+Render has no iMessage primitive. Spectrum Cloud is the channel. ChatGPT / OpenAI and optional [Supermemory](https://supermemory.ai) are configured after deploy.
 
-## Dashboard and owner setup
+## Architecture
 
-Dashboard setup requests require a same-origin browser request and reject
-cross-site fetch metadata.
+```mermaid
+flowchart LR
+  owner["Owner iPhone"] --> spectrum["Photon Spectrum Cloud"]
+  browser["Browser"] --> web["imessage-codex-agent"]
+  web --> spectrum
+  web --> db[("imessage-agent-db")]
+  web --> disk[("/var/data disk")]
+  web -.-> chatgpt["ChatGPT or OpenAI"]
+  web -.-> memory["Supermemory optional"]
+```
 
-The dashboard collects the owner's phone number before Photon setup. U.S. entry is the default, so the owner can type a normal 10-digit number without `+1`; **Not in the U.S.?** reveals a country selector, and international users may enter a national or complete international number. The server validates the selected country and normalizes the value to E.164 before storage. The phone number is not a Blueprint prompt and is not required in the environment. It is encrypted and fingerprinted in PostgreSQL, becomes the only iMessage sender authorized to use the agent, and is registered during Photon owner provisioning. The different Photon-assigned number shown at completion is the destination the owner texts. Replacing the owner number in the dashboard revokes the previous owner identity before the new identity can authorize messages.
+### How It Works
 
-## Finish Codex authentication
+1. Click **Deploy to Render**. Render forks this template into your GitHub account and applies [`render.yaml`](./render.yaml).
+2. Render builds with `npm ci --include=dev && npm run build`, migrates Postgres, mounts 1 GB at `/var/data`, and starts `npm start` on `$PORT`.
+3. Open the `*.onrender.com` URL. Save your personal phone number, authenticate Photon, then connect ChatGPT. No Blueprint secrets are prompted at Apply.
+4. `/healthz` is already 200. `/readyz` becomes 200 when owner identity, storage, Postgres, queue, Codex, and Spectrum are ready.
+5. Text the Photon-assigned number from the saved owner phone. Unauthorized senders are rejected before any model work.
 
-### ChatGPT device login
+| Resource | Type | Plan | Notes |
+| --- | --- | --- | --- |
+| `imessage-codex-agent` | Web (`runtime: node`) | **starter** | One instance. Health check `/healthz`. Auto-deploy off. |
+| `codex-data` | Disk (1 GB) | 1 GB | Mounted at `/var/data`. Blocks horizontal scaling. |
+| `imessage-agent-db` | PostgreSQL 18 | **basic-256mb** | 15 GB storage. Internal URL only (`ipAllowList: []`). |
 
-The default `CODEX_AUTH_MODE` is `chatgpt`.
+Default region: **oregon**. The disk makes this stack single-instance: do not raise `numInstances` without redesigning credential and workspace ownership.
 
-1. Open the deployed **Web Service** URL in a trusted browser.
-2. Save the owner phone and finish Photon setup first, then select **Connect ChatGPT**.
-3. Open the displayed device-auth URL, sign in, and enter the one-time code.
-4. Keep the dashboard open while it verifies the login and prepares Codex. The dashboard advances automatically when each stage is ready.
+## Quick Start
 
-After ChatGPT connects, **Advanced** displays the account plan and only the
-models and reasoning efforts advertised by Codex for that account. The stored
-deployment default is GPT-5.6 Luna with High reasoning. If that exact pair is
-unavailable, the agent uses Codex's advertised default pair without changing
-the stored preference, and Advanced explains the fallback. Saved changes apply
-to new message chains; running work keeps its chain snapshot.
+### Prerequisites
 
-ChatGPT credentials persist under `/var/data/codex`. Treat `auth.json` like a password: never print it, copy it into a ticket, or commit it.
+- A [Render account](https://dashboard.render.com/register?utm_source=github&utm_medium=referral&utm_campaign=ojus_demos&utm_content=readme_link)
+- A [Photon](https://app.photon.codes) account for Spectrum Cloud iMessage
+- The owner's personal phone number
+- A ChatGPT account with device login, or an OpenAI API key
 
-### OpenAI API key
+### Deploy
 
-Set these Web Service environment variables and redeploy:
+1. Click **Deploy to Render** above and fork into your GitHub account.
+
+   <p>
+     <a href="https://render.com/deploy-template/api/github/start?template_repo=imessage-codex-agent-render-template">
+       <img src="https://render.com/images/deploy-to-render-button.svg" alt="Deploy to Render" />
+     </a>
+   </p>
+2. On Apply, confirm the web service, disk, and Postgres database. There are no `sync: false` prompts.
+3. Wait until the web service is **Live** (~5–10 minutes).
+4. Open the public URL. Save the owner phone, finish Photon setup, then connect ChatGPT.
+5. Confirm `/readyz` returns 200, then iMessage the assigned number from the owner phone.
+
+```bash
+curl --fail --silent "https://<your-service>.onrender.com/healthz"
+curl --silent --show-error "https://<your-service>.onrender.com/readyz"
+```
+
+A fresh deploy is expected to return `/healthz` 200 and `/readyz` 503 until dashboard setup finishes.
+
+## Features
+
+| Feature | Description |
+| --- | --- |
+| **Dashboard onboarding** | Owner phone, Photon, and ChatGPT are configured in the browser after deploy |
+| **Owner-only iMessage** | One E.164 identity is authorized; unknown senders never reach Codex |
+| **Durable queue** | pg-boss in Postgres; inbound work is not handled inline on the Spectrum stream |
+| **Codex on disk** | ChatGPT device credentials persist under `/var/data/codex` |
+| **Generated encryption key** | `APP_ENCRYPTION_KEY` is created at provision time |
+| **Optional memory** | Set `SUPERMEMORY_API_KEY` later; Postgres stays the source of truth |
+
+## Configuration
+
+The Blueprint prompts for nothing at Apply. Owner phone, Photon project credentials, and ChatGPT login are stored by the dashboard.
+
+| Variable | Source | Description |
+| --- | --- | --- |
+| `NODE_VERSION` | Blueprint | `22.12.0` |
+| `NODE_ENV` | Blueprint | `production` |
+| `DATABASE_URL` | Wired | Internal connection string from `imessage-agent-db` |
+| `CODEX_HOME` | Blueprint | `/var/data/codex` |
+| `AGENT_WORKSPACE_ROOT` | Blueprint | `/var/data/workspaces` |
+| `CODEX_AUTH_MODE` | Blueprint | `chatgpt` (switch to `api_key` after deploy if needed) |
+| `APP_ENCRYPTION_KEY` | Auto-generated | 256-bit key used to encrypt owner identity at rest |
+| `PORT` | Render-injected | HTTP listen port; omit from the Blueprint |
+| `OPENAI_API_KEY` | Optional | Required only after you set `CODEX_AUTH_MODE=api_key` |
+| `SUPERMEMORY_API_KEY` | Optional | Leave unset to disable semantic memory |
+
+Full reference: [docs/CONFIGURATION.md](./docs/CONFIGURATION.md). API-key mode:
 
 ```dotenv
 CODEX_AUTH_MODE=api_key
 OPENAI_API_KEY=replace-with-a-Render-secret
 ```
 
-API-key mode does not require device login. The runtime supplies the key only to the Codex child process through an explicit environment allowlist.
+Then manual-deploy the web service. The runtime passes the key only to the Codex child process.
 
-## Verify the deployment
+## Cost
 
-Open the Render service URL or check the endpoints directly:
+Approximate monthly compute from [Render pricing](https://render.com/pricing) (Hobby workspace, Oregon):
 
-```bash
-curl --fail --silent "https://<service-host>/healthz"
-curl --silent --show-error "https://<service-host>/readyz"
+| Resource | Approx. monthly |
+| --- | ---: |
+| Web service (Starter, 512 MB) | $7 |
+| Disk (1 GB) | $0.25 |
+| PostgreSQL (Basic 256 MB) | $6 |
+| Extra Postgres storage (14 GB beyond the included 1 GB) | ~$4.20 |
+| **Total** | **~$17–18** |
+
+Photon Spectrum, ChatGPT / OpenAI, and Supermemory are billed by those providers. Starter is the upstream floor. If Codex OOMs at boot (`Reached heap limit` or `No open ports detected`), raise the web plan to **Standard** ($25).
+
+## Troubleshooting
+
+| Problem | Solution |
+| --- | --- |
+| Health check fails / no open ports | Confirm the process binds `0.0.0.0:$PORT`. If logs show heap exhaustion, move the web service to Standard. |
+| `/readyz` stays 503 | Expected until owner, Photon, and Codex setup finish. Read the JSON snapshot; do not treat `/healthz` as acceptance. |
+| Pre-deploy migration failed | `npm run db:migrate` could not reach Postgres. Check the database is Live in the same region, then retry the deploy. |
+| Setup action returns 403 | Open the dashboard from the service origin in a trusted browser. Cross-site fetch is rejected on purpose. |
+| Codex auth missing | Finish ChatGPT device login in the dashboard, or set `CODEX_AUTH_MODE=api_key` plus `OPENAI_API_KEY` and redeploy. |
+
+More cases: [docs/TROUBLESHOOTING.md](./docs/TROUBLESHOOTING.md).
+
+## Project Structure
+
+```
+render.yaml                 Render Blueprint (web + Postgres + disk)
+README.md                   This file
+README.UPSTREAM.md          Upstream operator README
+LICENSE                     MIT
+.env.example                Local env template
+.nvmrc                      Node 22.12.0
+assets/                     Hero / logo
+src/server.ts               Production HTTP entrypoint
+src/runtime/production-bootstrap.ts
+prompts/                    Personality, execution, and approval policy
+docs/                       Deployment, config, operations
 ```
 
-- `/healthz` returning 200 means the HTTP process is alive.
-- `/readyz` returning 200 means owner identity, critical storage, PostgreSQL, migration, queue, Codex, and Spectrum checks are ready.
-- `/readyz` returning 503 means setup is incomplete or a dependency is degraded. Its response includes the detailed component snapshot and remediation actions.
+## Learn More
 
-The root URL opens the setup dashboard; it is not an iMessage chat. The
-dashboard reports provider setup status, device codes, verification URLs, the
-assigned number, masked owner information, detailed readiness, and bounded
-provider error codes. Raw owner phone values, provider access tokens, project
-secrets, Codex credentials, database credentials, and unrestricted provider
-errors remain server-side.
+**Render:**
+- [Web Services](https://render.com/docs/web-services)
+- [PostgreSQL](https://render.com/docs/postgresql)
+- [Disks](https://render.com/docs/disks)
+- [Blueprints](https://render.com/docs/infrastructure-as-code)
 
-## Send the first iMessage
-
-After `/readyz` is 200:
-
-1. Send a direct iMessage to the Spectrum-connected line from the configured owner phone number.
-2. Confirm the agent sends one terminal response.
-3. Send from an unauthorized handle and confirm no Codex process starts.
-4. Restart the Web Service, wait for `/readyz` to return 200, and send a follow-up.
-
-Record protected live evidence before describing any provider path as live-working. Offline tests and a healthy `/healthz` are not substitutes for an authorized live message.
-
-## What gets deployed
-
-The checked-in [`render.yaml`](./render.yaml) creates:
-
-- one paid Node Web Service in Oregon on the Starter plan;
-- one Render PostgreSQL 18 database on the Basic 256 MB plan;
-- one 1 GB persistent disk mounted at `/var/data`;
-- `/var/data/codex` for Codex credentials and sessions;
-- `/var/data/workspaces` for agent workspaces;
-- a generated application encryption key;
-- a dynamic `DATABASE_URL` from the attached database;
-- `npm run db:migrate` before each deploy; and
-- `/healthz` as Render's liveness check.
-
-The disk makes this version single-instance. Do not enable horizontal scaling without redesigning credential and workspace ownership.
-
-## Customize your agent
-
-The most common edits are:
-
-| Goal | File or setting |
-|---|---|
-| Personality and conversational style | `prompts/interaction.system.md`, `prompts/voice-policy.md` |
-| Execution behavior | `prompts/execution.system.md` |
-| Approval rules | `prompts/approval-policy.md` |
-| Models and reasoning effort | **Advanced** in the deployment dashboard |
-| Authorized sender | **Change phone number** in the deployment dashboard; owner environment values are migration inputs only |
-| Semantic memory | `SUPERMEMORY_API_KEY` |
-| Render region, plans, and disk | `render.yaml` |
-| Concurrency and runtime limits | `.env` |
-| Tools or repository workspaces | `src/runtime/production-bootstrap.ts` capability composition |
-
-See [Customization](./docs/CUSTOMIZATION.md) before editing the runtime composition or approval policy.
-
-## Local development
-
-### Prerequisites
-
-- Node.js 22.12 through 22.x, or Node.js 24 or newer;
-- PostgreSQL 13 or newer;
-- Photon Spectrum credentials;
-- ChatGPT device authentication or an OpenAI API key; and
-- a Supermemory key only if memory is enabled.
-
-### Install and start
-
-```bash
-git clone https://github.com/tecxbro/iMessage-agent-render.git
-cd iMessage-agent-render
-npm ci
-cp .env.example .env
-```
-
-Edit `.env`, then generate an `APP_ENCRYPTION_KEY`:
-
-```bash
-openssl rand -base64 32
-```
-
-Use separate, absolute paths for `CODEX_HOME` and `AGENT_WORKSPACE_ROOT`; `.env` does not expand `$HOME` or `$PWD`. Apply migrations, authenticate Codex, and start the composed service:
-
-```bash
-npm run db:migrate
-npm run codex:login
-npm run codex:status
-npm run dev
-```
-
-Before proposing a change, run:
-
-```bash
-npm run typecheck
-npm test
-npm run test:integration
-npm run test:chaos
-npm run docs:check
-```
-
-Database-backed integration coverage needs a separate disposable database in `POSTGRES_PIPELINE_TEST_DATABASE_URL`; the suite truncates application tables. Protected provider tests are opt-in and require private accounts.
-
-## How it works
-
-```text
-Authorized iMessage owner
-  ↕
-Photon Spectrum Cloud (persistent app.messages gRPC stream)
-  ↓
-Authorize, normalize, persist, and schedule
-  ↓
-PostgreSQL + pg-boss durable pipeline
-  ↓
-Interaction Codex thread
-  ├─ direct response
-  └─ bounded execution threads
-  ↓
-Materialized outbound parts + restart-safe cursor
-  ↓
-Photon Spectrum Cloud
-
-Successful turn ──> optional curated Supermemory projection
-```
-
-`src/server.ts` is the executable entrypoint. It loads the production adapters from `src/runtime/production-bootstrap.ts` and passes them to the generic lifecycle in `src/index.ts`. HTTP liveness starts first; PostgreSQL, migrations, queue workers, Codex checks, optional memory, reconciliation, and Spectrum follow in dependency order.
-
-PostgreSQL is the operational source of truth. Supermemory stores only bounded, curated semantic facts and summaries. The receive loop never runs model work inline.
-
-## Security and privacy
-
-- Unknown senders are rejected before persistence, queueing, or model work.
-- Dashboard setup mutations require same-origin and fetch-metadata validation.
-- Authorization is checked again immediately before Codex or another child process starts.
-- Codex children receive an explicit environment allowlist, never the full server environment.
-- Models cannot approve actions or broaden code-owned permission profiles.
-- Queue payloads contain identifiers, not raw personal content.
-- Logs, health endpoints, and failure records must remain redacted.
-- Codex credentials and workspaces use separate private directories on the persistent disk.
-
-Never commit `.env`, `auth.json`, provider credentials, database URLs, owner handles, or workspace data. Read [Security and privacy](./docs/SECURITY_AND_PRIVACY.md) for the full trust model.
-
-## Known limitations and release evidence
-
-The executable production runtime is composed. Clean-account Render deployment and protected live-provider evidence remain separate release checks.
-
-The repository does not currently include recorded evidence for a fresh Render deployment, live Photon/Spectrum authorized DM, authenticated Codex restart/resume, or live Supermemory add/search/delete cycle. Run the [release smoke checklist](./test/e2e/render-smoke.md) for the exact commit under review.
-
-The pinned Spectrum API sends through native `space.send(...)` but does not accept the database's stable client GUID. PostgreSQL prevents normal resend, but a crash after provider acknowledgement and before cursor checkpoint can duplicate one bubble. Do not claim exactly-once provider delivery without protected live evidence and provider support.
-
-A blank Render disk has no code-owned execution workspace capability. The default template can answer conversational turns; repository execution requires an explicit reviewed workspace/capability binding.
-
-## Documentation
-
-- [Documentation index](./docs/README.md)
-- [Deployment](./docs/DEPLOYMENT.md)
+**Upstream:**
+- [tecxbro/iMessage-agent-render](https://github.com/tecxbro/iMessage-agent-render)
+- [Deployment guide](./docs/DEPLOYMENT.md)
 - [Architecture](./docs/ARCHITECTURE.md)
-- [Operations](./docs/OPERATIONS.md)
-- [Configuration](./docs/CONFIGURATION.md)
-- [Customization](./docs/CUSTOMIZATION.md)
-- [Troubleshooting](./docs/TROUBLESHOOTING.md)
-- [Security and privacy](./docs/SECURITY_AND_PRIVACY.md)
-- [Maintainer references](./docs/maintainers/PROVIDER_REFERENCES.md)
-- [Contributing](./CONTRIBUTING.md)
-- [MIT license](./LICENSE)
+- [Photon Spectrum docs](https://docs.photon.codes)
+- [spectrum-ts](https://github.com/photon-hq/spectrum-ts)
+
+## License
+
+[MIT](LICENSE) for this template and the upstream agent (Copyright (c) 2026 tecxbro).

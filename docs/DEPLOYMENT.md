@@ -6,7 +6,7 @@ This guide takes a new Render account from the repository Blueprint to the first
 
 Use the repository's deploy button:
 
-[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/tecxbro/iMessage-agent-render)
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy-template/api/github/start?template_repo=imessage-codex-agent-render-template)
 
 Before approving the Blueprint, confirm it creates exactly:
 
@@ -22,7 +22,7 @@ The build runs `npm ci --include=dev && npm run build`, the pre-deploy phase run
 
 | Requirement | Why it is needed | Where to obtain it |
 |---|---|---|
-| Render account | Hosts the service, database, and disk | [Render](https://render.com/) |
+| Render account | Hosts the service, database, and disk | [Render](https://dashboard.render.com/register?utm_source=github&utm_medium=referral&utm_campaign=ojus_demos&utm_content=readme_link) |
 | Photon account | Creates or connects the Spectrum project, iMessage line, and persistent message stream | Photon dashboard |
 | Allowed owner phone | Restricts who can command the agent | Your personal phone number |
 | ChatGPT device login or OpenAI API key | Authenticates Codex | ChatGPT account security or OpenAI Platform |
